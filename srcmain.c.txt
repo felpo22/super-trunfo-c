@@ -1,0 +1,133 @@
+src/main.c
+
+```c
+/*
+ * Super Trunfo (Top Trumps) - versão em C
+ * Autor: Gerado por ChatGPT (exemplo didático)
+ * Compilar: gcc -std=c11 -O2 -o super_trunfo src/main.c
+ */
+
+#include <stdio.h>
+#include <stdlib.h>
+#include <string.h>
+#include <time.h>
+
+#define MAX_CARDS 30
+#define MAX_NAME_LEN 50
+#define MAX_ROUNDS 1000
+
+typedef struct {
+    char name[MAX_NAME_LEN];
+    int attack;
+    int defense;
+    int speed;
+    int rarity; /* 1..10 */
+} Card;
+
+typedef struct {
+    Card cards[MAX_CARDS];
+    int front; /* index of top card */
+    int size;  /* number of cards in deck */
+} Deck;
+
+/* Funções utilitárias */
+void deck_init(Deck *d);
+void deck_push_back(Deck *d, Card c);
+Card deck_pop_front(Deck *d);
+void shuffle_cards(Card *arr, int n);
+void deal_deck(const Card *all, int nAll, Deck *p1, Deck *p2);
+Card draw_card(Deck *d);
+void put_card_bottom(Deck *d, Card c);
+int is_empty(const Deck *d);
+void print_card(const Card *c);
+int compare_attribute(const Card *a, const Card *b, int attr);
+
+void deck_init(Deck *d) { d->front = 0; d->size = 0; }
+void deck_push_back(Deck *d, Card c) { int idx = (d->front + d->size) % MAX_CARDS; d->cards[idx] = c; d->size++; }
+Card deck_pop_front(Deck *d) { Card empty = {0}; if(d->size<=0) return empty; Card c=d->cards[d->front]; d->front=(d->front+1)%MAX_CARDS; d->size--; return c; }
+
+void shuffle_cards(Card *arr, int n) { for(int i=n-1;i>0;i--){int j=rand()%(i+1);Card tmp=arr[i];arr[i]=arr[j];arr[j]=tmp;} }
+void deal_deck(const Card *all, int nAll, Deck *p1, Deck *p2) { deck_init(p1); deck_init(p2); for(int i=0;i<nAll;i++) (i%2==0)?deck_push_back(p1,all[i]):deck_push_back(p2,all[i]); }
+Card draw_card(Deck *d) { return deck_pop_front(d); }
+void put_card_bottom(Deck *d, Card c) { deck_push_back(d,c); }
+int is_empty(const Deck *d) { return d->size==0; }
+
+void print_card(const Card *c) {
+    printf("%s\n", c->name);
+    printf("  1) Attack : %d\n", c->attack);
+    printf("  2) Defense: %d\n", c->defense);
+    printf("  3) Speed  : %d\n", c->speed);
+    printf("  4) Rarity : %d\n", c->rarity);
+}
+
+int compare_attribute(const Card *a, const Card *b, int attr) {
+    int va=0,vb=0;
+    switch(attr){case 1:va=a->attack;vb=b->attack;break;case 2:va=a->defense;vb=b->defense;break;case 3:va=a->speed;vb=b->speed;break;case 4:va=a->rarity;vb=b->rarity;break;default:break;}
+    if(va>vb) return 1; if(va<vb) return -1; return 0;
+}
+
+int main(void) {
+    srand((unsigned)time(NULL));
+
+    Card allCards[] = {
+        {"Dragao de Fogo",90,70,65,9},
+        {"Guerreiro Antigo",75,80,50,6},
+        {"Cyber Ninja",70,60,95,8},
+        {"Feiticeira",65,55,60,7},
+        {"Tanque Blindado",40,95,20,5},
+        {"Assassino Sombrio",85,45,85,8},
+        {"Arqueiro Selvagem",60,40,80,5},
+        {"Golem de Pedra",55,90,15,6},
+        {"Nave Espacial",80,60,75,9},
+        {"Mago do Tempo",50,50,70,7},
+        {"Hidra Marinha",78,68,45,8},
+        {"Paladino",72,82,48,7}
+    };
+
+    int nAll = sizeof(allCards)/sizeof(allCards[0]);
+    Deck player, cpu;
+    shuffle_cards(allCards,nAll);
+    deal_deck(allCards,nAll,&player,&cpu);
+
+    printf("=== Super Trunfo - Versao em C ===\n");
+    printf("Cartas por jogador: %d VS %d\n",player.size,cpu.size);
+    printf("Regras rapidas: escolha um atributo (1-4). Quem vencer leva as cartas.\n\n");
+
+    int round=0,humanTurn=1;
+
+    while(!is_empty(&player) && !is_empty(&cpu) && round<MAX_ROUNDS){
+        round++;
+        printf("--- Rodada %d ---\n",round);
+        Card pc=draw_card(&player);
+        Card cc=draw_card(&cpu);
+        printf("Sua carta:\n"); print_card(&pc);
+
+        int choice=0;
+        if(humanTurn){
+            printf("Escolha o atributo para disputar (1-Attack,2-Defense,3-Speed,4-Rarity): ");
+            if(scanf("%d",&choice)!=1){printf("Entrada invalida. Usando Attack por padrao.\n"); choice=1;}
+            int ch=getchar(); /* consumir newline */
+        } else {
+            choice=(rand()%4)+1;
+            printf("CPU escolheu o atributo %d\n",choice);
+        }
+
+        printf("Carta da CPU:\n"); print_card(&cc);
+
+        int cmp=compare_attribute(&pc,&cc,choice);
+        if(cmp>0){printf("Voce venceu a rodada!\n"); put_card_bottom(&player,pc); put_card_bottom(&player,cc); humanTurn=1;}
+        else if(cmp<0){printf("CPU venceu a rodada.\n"); put_card_bottom(&cpu,pc); put_card_bottom(&cpu,cc); humanTurn=0;}
+        else{printf("Empate! Cada um recupera sua carta.\n"); put_card_bottom(&player,pc); put_card_bottom(&cpu,cc);}
+
+        printf("Placar de cartas - Voce: %d | CPU: %d\n\n",player.size,cpu.size);
+        printf("Pressione Enter para continuar para a proxima rodada...\n");
+        while(getchar()!='\n');
+    }
+
+    printf("=== FIM DE JOGO ===\n");
+    if(is_empty(&cpu)) printf("Parabens! Voce ganhou o jogo em %d rodadas.\n",round);
+    else if(is_empty(&player)) printf("A CPU venceu o jogo em %d rodadas.\n",round);
+    else printf("Limite de rodadas atingido (%d). Resultado - Voce: %d | CPU: %d\n",round,player.size,cpu.size);
+
+    return 0;
+}
